@@ -598,7 +598,7 @@ func (s *Server) dashLog(d *Dashboard, now, since time.Time, latest map[string]s
 	seen := map[string]bool{} // 같은 사용자·버전을 1분 안에 여러 번 조회하면 한 번으로
 	var downloads []dashDownload
 	if f, err := os.Open(s.cfg.LogFile); err == nil {
-		sc := bufio.NewScanner(f)
+		sc := bufio.NewScanner(logSince(f, since)) // since 이전 줄은 아래에서 어차피 버린다 — 읽지도 않는다
 		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 		for sc.Scan() {
 			kind, user, repo, tag, t := parseZotAccess(sc.Bytes())

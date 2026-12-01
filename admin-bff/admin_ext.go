@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -123,15 +124,19 @@ func (s *Server) apiDeleteTag(w http.ResponseWriter, r *http.Request) {
 // ---------- 리텐션 dryRun 결과 (로그에서 파싱) ----------
 
 func (s *Server) apiRetention(w http.ResponseWriter, r *http.Request) {
-	data, err := os.ReadFile(s.cfg.LogFile)
+	f, err := os.Open(s.cfg.LogFile)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"candidates": []any{}, "note": "로그 없음"})
 		return
 	}
+	defer f.Close()
 	type cand struct{ Repository, Reference, Reason string }
 	seen := map[string]bool{}
 	cands := []cand{}
-	for _, ln := range strings.Split(string(data), "\n") {
+	sc := bufio.NewScanner(f) // 수백 MB 인 로그를 통째로 메모리에 올리지 않고 한 줄씩 읽는다
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		ln := sc.Text()
 		if !strings.Contains(ln, `"decision":"delete"`) {
 			continue
 		}

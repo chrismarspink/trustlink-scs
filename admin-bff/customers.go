@@ -498,7 +498,10 @@ func custMismatches(c Customer, est map[string]dlEst) []custMismatch {
 	return out
 }
 
-// estCache: 접근 로그는 수백 MB 라 매번 읽으면 목록이 수 초 걸린다 — 연결 그룹 구성이 같으면 5분간 재사용.
+// 추정에 쓸 로그 분량. 수백 MB 인 접근 로그를 다 훑으면 고객 목록이 그만큼 느려지므로 끝에서 이만큼만 본다.
+const estLogTail = 32 << 20
+
+// estCache: 로그를 읽는 값이라 연결 그룹 구성이 같으면 5분간 재사용한다.
 var estCache struct {
 	sync.Mutex
 	key string
@@ -550,7 +553,9 @@ func (s *Server) estimatesUncached(linked map[string]bool) map[string]map[string
 		return nil
 	}
 	defer f.Close()
-	return downloadEstimates(f, orgOf)
+	// 최근 분량만 본다. 여기서 찾는 것은 고객사별·제품별 "가장 최근" 다운로드라 옛 줄은 어차피 덮어써지는데,
+	// 로그 전체를 훑으면 고객 목록 화면이 로그 크기에 비례해 느려진다.
+	return downloadEstimates(logTail(f, estLogTail), orgOf)
 }
 
 // ---------- API ----------

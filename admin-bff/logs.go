@@ -10,6 +10,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -221,6 +222,36 @@ func offsetAt(f *os.File, size int64, t string) int64 {
 		p = off + int64(next) // 다음 반복에서 이 줄 끝 다음 줄을 본다
 	}
 	return size
+}
+
+// logSince: 로그에서 t 이후의 줄만 읽는 Reader. 로그가 시각 순인 점을 이용해 시작 지점을 이진 탐색한다
+// (처음부터 훑지 않는다 — 어차피 버릴 옛 줄을 읽느라 화면이 느려지지 않게).
+func logSince(f *os.File, t time.Time) io.Reader {
+	st, err := f.Stat()
+	if err != nil {
+		return f
+	}
+	size := st.Size()
+	off := offsetAt(f, size, t.UTC().Format("2006-01-02T15:04:05"))
+	return io.NewSectionReader(f, off, size-off)
+}
+
+// logTail: 로그의 마지막 budget 바이트만 읽는 Reader(줄 중간에서 시작하지 않게 맞춘다).
+// 기간이 아니라 크기로 끊으므로, 로그가 짧은 기간에 아무리 커져도 읽는 양이 일정하다.
+func logTail(f *os.File, budget int64) io.Reader {
+	st, err := f.Stat()
+	if err != nil {
+		return f
+	}
+	size := st.Size()
+	off := int64(0)
+	if size > budget {
+		off = size - budget
+		if i := bytes.IndexByte(mustRead(f, off, 64<<10), '\n'); i >= 0 {
+			off += int64(i) + 1
+		}
+	}
+	return io.NewSectionReader(f, off, size-off)
 }
 
 func mustRead(f *os.File, off int64, n int) []byte {
