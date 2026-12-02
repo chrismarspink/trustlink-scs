@@ -144,3 +144,13 @@ func TestAutoResponseFlow(t *testing.T) {
 		t.Fatalf("없는 취약점: %+v", r3)
 	}
 }
+
+// 추천 받는 사람의 메일 주소는 저장된 옛 값이 아니라 지금 계정의 값으로 보이고 나간다.
+func TestFreshDevCands(t *testing.T) {
+	s := &Server{}
+	seen := map[string]map[string]string{"products/prod": {"dev1": "new@example.com", "dev3": "x@example.com"}}
+	got := s.freshDevCands("products/prod", []devCand{{Username: "dev1", Email: "dev1@innotium.local"}, {Username: "dev2", Email: "dev2@innotium.local"}}, seen)
+	if len(got) != 2 || got[0].Email != "new@example.com" || got[1].Email != "dev2@innotium.local" {
+		t.Fatalf("바뀐 주소는 새 값, 조회에 없는 계정은 저장된 값: %+v", got)
+	}
+}

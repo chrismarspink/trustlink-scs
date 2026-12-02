@@ -41,10 +41,21 @@ func newMailer() *Mailer {
 
 func (m *Mailer) Configured() bool { return m.Host != "" && m.From != "" }
 
+// plusBase: "name+tag@host" → "name@host". 더하기 주소는 같은 우편함으로 가는 별칭이라, 허용 목록에서는 같은 주소로 본다
+// (한 사람이 여러 계정에 서로 다른 주소를 넣어 시험할 수 있게 — 계정마다 메일 주소가 달라야 한다).
+func plusBase(a string) string {
+	local, host, ok := strings.Cut(a, "@")
+	if !ok {
+		return a
+	}
+	local, _, _ = strings.Cut(local, "+")
+	return local + "@" + host
+}
+
 // filter: 허용 목록 밖의 수신자를 걸러 (보낼 것, 버린 것) 을 돌려준다.
 func (m *Mailer) filter(to []string) (ok, dropped []string) {
 	for _, a := range to {
-		if m.Allow == nil || m.Allow[strings.ToLower(strings.TrimSpace(a))] {
+		if n := strings.ToLower(strings.TrimSpace(a)); m.Allow == nil || m.Allow[n] || m.Allow[plusBase(n)] {
 			ok = append(ok, a)
 		} else {
 			dropped = append(dropped, a)

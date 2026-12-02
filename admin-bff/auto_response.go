@@ -573,6 +573,12 @@ func (s *Server) apiAutoResponse(w http.ResponseWriter, r *http.Request) {
 	if len(runs) > 50 {
 		runs = runs[:50]
 	}
+	seen := map[string]map[string]string{}
+	for i := range runs { // 승인을 기다리는 수정 요청은 받는 사람의 메일 주소를 지금 값으로 보인다
+		if runs[i].State == "waiting" && runs[i].Outcome == "approval-dev" {
+			runs[i].DevCands = s.freshDevCands(runs[i].Repo, runs[i].DevCands, seen)
+		}
+	}
 	writeJSON(w, 200, map[string]any{"settings": st, "runs": runs, "ai": aiEnabledFor("vex")})
 }
 
@@ -722,6 +728,28 @@ func (s *Server) apiAutoResponseDecide(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"run": x, "notice": n})
 }
 
+// freshDevCands: 추천 받는 사람의 메일 주소를 지금 계정 정보로 바꾼다. 추천 목록은 대응을 시작할 때 저장되므로,
+// 그 뒤에 계정의 메일 주소를 고치면 옛 주소로 보이고 옛 주소로 나간다 — 보여 줄 때와 보낼 때 다시 읽는다.
+// 사람(아이디) 목록은 그대로 둔다. 조회에 실패했거나 지금은 받는 사람이 아닌 계정은 저장된 값을 그대로 쓴다.
+func (s *Server) freshDevCands(repo string, cands []devCand, seen map[string]map[string]string) []devCand {
+	now, ok := seen[repo]
+	if !ok {
+		now = map[string]string{}
+		for _, u := range s.recipients(repo, false) {
+			now[u.Username] = u.Email
+		}
+		seen[repo] = now
+	}
+	out := make([]devCand, len(cands))
+	for i, c := range cands {
+		if e, ok := now[c.Username]; ok {
+			c.Email = e
+		}
+		out[i] = c
+	}
+	return out
+}
+
 // approveDevRequest: 고른 개발자에게 수정 요청 — 화면 알림은 바로, 메일은 발송함(취소 가능)을 거쳐.
 func (s *Server) approveDevRequest(w http.ResponseWriter, cur autoRun, keys []string, actor string, delay time.Duration) {
 	if len(keys) == 0 {
@@ -730,6 +758,7 @@ func (s *Server) approveDevRequest(w http.ResponseWriter, cur autoRun, keys []st
 		}
 	}
 	users, emails := []string{}, []string{}
+	cur.DevCands = s.freshDevCands(cur.Repo, cur.DevCands, map[string]map[string]string{})
 	for _, c := range cur.DevCands {
 		if inList(c.Username, keys) {
 			users = append(users, c.Username)

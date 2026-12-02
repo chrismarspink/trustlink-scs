@@ -18,12 +18,29 @@ kc_login() { # $1 jar  $2 시작 URL  $3 user  $4 pw
   html=$(curl -s -c "$1" -b "$1" -L "$2")
   action=$(printf '%s' "$html" | grep -oE 'action="[^"]*login-actions/authenticate[^"]*"' | head -1 | sed -E 's/^action="//; s/"$//; s/&amp;/\&/g')
   [ -n "$action" ] || { echo "로그인 폼 없음($3)" >&2; return 1; }
-  curl -s -c "$1" -b "$1" -L -o /dev/null --data-urlencode "username=$3" --data-urlencode "password=$4" "$action"
+  # 로그인 결과를 남긴다(실패 원인 안내용): 마지막 주소와 화면
+  curl -s -c "$1" -b "$1" -L -o "$WORK/login.html" -w '%{url_effective}' --data-urlencode "username=$3" --data-urlencode "password=$4" "$action" > "$WORK/login.url"
+}
+why_failed() { # 로그인이 안 된 까닭을 사람이 읽는 말로(비밀번호는 찍지 않는다)
+  local url page me
+  url=$(cat "$WORK/login.url" 2>/dev/null || true); page="$WORK/login.html"
+  me=$(curl -s -o "$WORK/me.json" -w '%{http_code}' -b "$JAR" "$BFF/api/me")
+  if grep -qiE 'Invalid username or password|잘못된 사용자|invalid_user_credentials' "$page" 2>/dev/null; then
+    echo "  원인: 계정 이름이나 비밀번호가 맞지 않습니다(Keycloak 이 거절)."
+  elif grep -qiE 'Account is disabled|temporarily (locked|disabled)|계정이 (비활성|잠)' "$page" 2>/dev/null; then
+    echo "  원인: 계정이 잠겼거나 꺼져 있습니다(로그인 실패가 여러 번이면 잠시 잠깁니다)."
+  elif printf '%s' "$url" | grep -q 'login-actions/required-action\|execution='; then
+    echo "  원인: 로그인 뒤 추가 단계가 남아 있습니다(비밀번호 변경·OTP 등). 브라우저로 한 번 로그인해 끝낸 뒤 다시 실행하세요."
+  elif [ "$me" = 200 ]; then
+    echo "  원인: 로그인은 됐지만 관리자(admins 그룹)가 아닙니다 — $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("username"), d.get("groups"))' "$WORK/me.json" 2>/dev/null)"
+  else
+    echo "  원인을 가리지 못했습니다. 로그인 뒤 주소: ${url%%\?*} · /api/me 응답: $me"
+  fi
 }
 
 kc_login "$JAR" "$BFF/admin/login" "$ADMIN" "$ADMIN_PW"
 curl -sf -b "$JAR" "$BFF/api/me" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert "admins" in d["groups"]' 2>/dev/null \
-  || { echo "로그인 실패 또는 관리자 아님 — 아무것도 바꾸지 않았습니다" >&2; exit 1; }
+  || { echo "로그인 실패 또는 관리자 아님 — 아무것도 바꾸지 않았습니다" >&2; why_failed >&2; exit 1; }
 curl -sf -b "$JAR" "$BFF/api/customers" > "$WORK/cust.json"
 curl -sf -b "$JAR" "$BFF/api/repos" > "$WORK/repos.json"
 
@@ -71,4 +88,4 @@ while IFS= read -r line; do
     echo "실패: $line" >&2
   fi
 done < "$WORK/new.jsonl"
-echo "고객 $n곳 추가. 확인: $BFF/impact (규제 영향)"
+echo "고객 ${n}곳 추가. 확인: $BFF/impact (규제 영향)"

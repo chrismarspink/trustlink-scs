@@ -13,6 +13,11 @@ func TestMailAllowlist(t *testing.T) {
 	if len(ok) != 1 || len(dropped) != 1 || dropped[0] != "acme1@innotium.local" {
 		t.Fatalf("ok=%v dropped=%v", ok, dropped)
 	}
+	// 더하기 주소(name+tag@)는 허용된 주소의 별칭으로 본다. 다른 사람·다른 도메인은 여전히 막는다
+	ok, dropped = m.filter([]string{"dev+001@example.com", "dev2+001@example.com", "dev+001@evil.com"})
+	if len(ok) != 1 || ok[0] != "dev+001@example.com" || len(dropped) != 2 {
+		t.Fatalf("더하기 주소: ok=%v dropped=%v", ok, dropped)
+	}
 	if ok, _ := (&Mailer{}).filter([]string{"a@b.c"}); len(ok) != 1 {
 		t.Fatal("빈 허용 목록은 제한 없음이어야 함")
 	}
