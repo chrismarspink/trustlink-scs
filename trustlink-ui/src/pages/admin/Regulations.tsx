@@ -314,7 +314,7 @@ function RegCard({ r, info, onEdit, onChanged }: { r: Regulation; info: RegsInfo
   async function verify() { await adminRegVerify(r.id, !r.verified); onChanged(); }
   async function del() { if (confirm(`'${r.nameKo}' 를 카탈로그에서 삭제할까요?`)) { await adminRegDelete(r.id); onChanged(); } }
   return (
-    <div className="border-t py-2.5">
+    <div className="border-t py-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => setOpen(!open)} className="flex items-center gap-2 text-left">
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}

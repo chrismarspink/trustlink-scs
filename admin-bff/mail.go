@@ -6,14 +6,11 @@ package main
 
 import (
 	"bytes"
-	"crypto/tls"
 	"encoding/base64"
 	"fmt"
 	"mime"
-	"net"
 	"net/http"
 	"net/mail"
-	"net/smtp"
 	"strings"
 	"sync"
 	"time"
@@ -23,19 +20,17 @@ type Mailer struct {
 	Host, Port, User, Pass, From string
 	Allow                        map[string]bool // nil 이면 제한 없음. 주소 또는 "@도메인"
 	allowMu                      sync.RWMutex
+	cfgMu                        sync.RWMutex // Host·Port·User·Pass·From (화면에서 바꾸면 바로 적용 — mail_smtp.go)
 }
 
 func newMailer() *Mailer {
-	m := &Mailer{
-		Host: env("SMTP_HOST", ""), Port: env("SMTP_PORT", "465"),
-		User: env("SMTP_USER", ""), Pass: env("SMTP_PASS", ""),
-	}
-	m.From = env("SMTP_FROM", m.User)
+	m := &Mailer{}
+	m.setSMTP(loadSMTP())
 	m.setAllow(loadMailAllow())
 	return m
 }
 
-func (m *Mailer) Configured() bool { return m.Host != "" && m.From != "" }
+func (m *Mailer) Configured() bool { c := m.smtpNow(); return c.Host != "" && c.From != "" }
 
 // plusBase: "name+tag@host" → "name@host". 더하기 주소는 같은 우편함으로 가는 별칭이라, 허용 목록에서는 같은 주소로 본다
 // (한 사람이 여러 계정에 서로 다른 주소를 넣어 시험할 수 있게 — 계정마다 메일 주소가 달라야 한다).
@@ -170,39 +165,13 @@ func (m *Mailer) SendRich(to []string, subject string, content mailContent) (sen
 	if len(sent) == 0 {
 		return nil, dropped, nil
 	}
-	addr := net.JoinHostPort(m.Host, m.Port)
-	tcfg := &tls.Config{ServerName: m.Host}
-	var c *smtp.Client
-	if m.Port == "465" {
-		conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 15 * time.Second}, "tcp", addr, tcfg)
-		if err != nil {
-			return nil, dropped, err
-		}
-		if c, err = smtp.NewClient(conn, m.Host); err != nil {
-			conn.Close()
-			return nil, dropped, err
-		}
-	} else {
-		conn, err := net.DialTimeout("tcp", addr, 15*time.Second)
-		if err != nil {
-			return nil, dropped, err
-		}
-		if c, err = smtp.NewClient(conn, m.Host); err != nil {
-			conn.Close()
-			return nil, dropped, err
-		}
-		if err := c.StartTLS(tcfg); err != nil {
-			c.Close()
-			return nil, dropped, err
-		}
+	cf := m.smtpNow()
+	c, err := smtpDial(cf)
+	if err != nil {
+		return nil, dropped, err
 	}
 	defer c.Close()
-	if m.User != "" {
-		if err := c.Auth(smtp.PlainAuth("", m.User, m.Pass, m.Host)); err != nil {
-			return nil, dropped, fmt.Errorf("인증 실패: %w", err)
-		}
-	}
-	if err := c.Mail(m.From); err != nil {
+	if err := c.Mail(cf.From); err != nil {
 		return nil, dropped, fmt.Errorf("보내는 주소 거부: %w", err)
 	}
 	for _, a := range sent {
@@ -214,7 +183,7 @@ func (m *Mailer) SendRich(to []string, subject string, content mailContent) (sen
 	if err != nil {
 		return nil, dropped, err
 	}
-	if _, err := wc.Write(buildMessageRich(m.From, sent, subject, content, time.Now(), "")); err != nil {
+	if _, err := wc.Write(buildMessageRich(cf.From, sent, subject, content, time.Now(), "")); err != nil {
 		return nil, dropped, err
 	}
 	if err := wc.Close(); err != nil {
@@ -227,8 +196,8 @@ func (m *Mailer) SendRich(to []string, subject string, content mailContent) (sen
 func (s *Server) apiMailStatus(w http.ResponseWriter, r *http.Request) {
 	allow := s.mail.allowList()
 	writeJSON(w, 200, map[string]any{
-		"configured": s.mail.Configured(), "host": s.mail.Host, "port": s.mail.Port,
-		"from": s.mail.From, "allowlist": allow,
+		"configured": s.mail.Configured(), "host": s.mail.smtpNow().Host, "port": s.mail.smtpNow().Port,
+		"from": s.mail.smtpNow().From, "allowlist": allow,
 	})
 }
 

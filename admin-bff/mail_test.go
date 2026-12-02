@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -91,5 +92,63 @@ func TestMailAllowSettings(t *testing.T) {
 	}
 	if c := loadMailAllow(); c.Enabled || len(c.Entries) != 1 {
 		t.Fatalf("꺼도 항목은 남는다: %+v", c)
+	}
+}
+
+// 메일 서버 계정: 화면에서 저장한 값이 환경변수보다 우선하고 바로 적용된다. 비밀번호는 응답에 나오지 않는다.
+func TestMailSMTPSettings(t *testing.T) {
+	t.Setenv("MAIL_SMTP_STORE", filepath.Join(t.TempDir(), "mail-smtp.json"))
+	t.Setenv("MAIL_ALLOW_STORE", filepath.Join(t.TempDir(), "mail-allow.json"))
+	t.Setenv("SMTP_HOST", "old.example.com")
+	t.Setenv("SMTP_USER", "old@example.com")
+	t.Setenv("SMTP_PASS", "env-secret-1")
+	t.Setenv("SMTP_FROM", "")
+	m := newMailer()
+	if c := m.smtpNow(); c.Host != "old.example.com" || c.From != "old@example.com" || c.Port != "465" || !m.Configured() {
+		t.Fatalf("환경변수 값으로 시작: %+v", c)
+	}
+	s := &Server{mail: m}
+	do := func(h func(http.ResponseWriter, *http.Request), method, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h(w, httptest.NewRequest(method, "/api/mail/smtp", strings.NewReader(body)))
+		return w
+	}
+	for _, bad := range []string{`{"host":"bad host","from":"a@b.co"}`, `{"host":"smtp.example.com","port":"70000","from":"a@b.co"}`, `{"host":"smtp.example.com","from":"not-an-address"}`} {
+		if w := do(s.apiMailSMTPPut, "PUT", bad); w.Code != 400 {
+			t.Errorf("거부해야 함 %s: %d", bad, w.Code)
+		}
+	}
+	// 비밀번호를 비워 저장 → 환경변수 비밀번호를 쓰되 파일에는 적지 않는다
+	w := do(s.apiMailSMTPPut, "PUT", `{"host":"smtp.new.example.com","port":"587","user":"new@example.com","from":"trustlink@example.com"}`)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "env-secret") || !strings.Contains(w.Body.String(), `"passFromEnv":true`) {
+		t.Fatalf("저장: %d %s", w.Code, w.Body.String())
+	}
+	if b, _ := os.ReadFile(os.Getenv("MAIL_SMTP_STORE")); strings.Contains(string(b), "env-secret") {
+		t.Fatal("환경변수 비밀번호가 파일에 적혔다")
+	}
+	if c := m.smtpNow(); c.Host != "smtp.new.example.com" || c.Port != "587" || c.User != "new@example.com" || c.From != "trustlink@example.com" || c.Pass != "env-secret-1" {
+		t.Fatalf("저장 즉시 적용: host=%s user=%s", c.Host, c.User)
+	}
+	// 비밀번호를 넣어 저장 → 그 값이 우선, 응답에는 없다. 다시 비워 저장하면 저장해 둔 값 그대로
+	w = do(s.apiMailSMTPPut, "PUT", `{"host":"smtp.new.example.com","user":"new@example.com","pass":"file-secret-2","from":"trustlink@example.com"}`)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "file-secret") || !strings.Contains(w.Body.String(), `"passFromEnv":false`) {
+		t.Fatalf("비밀번호 저장: %s", w.Body.String())
+	}
+	do(s.apiMailSMTPPut, "PUT", `{"host":"smtp.new.example.com","user":"new@example.com","from":"trustlink@example.com"}`)
+	if m.smtpNow().Pass != "file-secret-2" {
+		t.Fatal("비밀번호를 비우면 저장해 둔 값을 유지해야 한다")
+	}
+	if g := do(s.apiMailSMTPGet, "GET", ""); strings.Contains(g.Body.String(), "secret") || !strings.Contains(g.Body.String(), `"hasPass":true`) {
+		t.Fatalf("조회에 비밀번호가 나오면 안 된다: %s", g.Body.String())
+	}
+	// 되돌리기 → 환경변수 값
+	if w := do(s.apiMailSMTPDelete, "DELETE", ""); w.Code != 200 || m.smtpNow().Host != "old.example.com" {
+		t.Fatalf("되돌리기: %d %+v", w.Code, m.smtpNow().Host)
+	}
+	// 연결 시험: 닿지 않는 곳이면 ok=false 와 안내(저장은 안 됨)
+	w = httptest.NewRecorder()
+	s.apiMailSMTPTest(w, httptest.NewRequest("POST", "/api/mail/smtp/test", strings.NewReader(`{"host":"127.0.0.1","port":"1","from":"a@b.co"}`)))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"ok":false`) || m.smtpNow().Host != "old.example.com" {
+		t.Fatalf("연결 시험: %s", w.Body.String())
 	}
 }

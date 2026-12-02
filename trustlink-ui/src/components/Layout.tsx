@@ -7,6 +7,7 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { AskPanel } from '@/components/AskPanel';
 import { AgentButton } from '@/components/Agent';
 import { IntroPopup } from '@/components/IntroPopup';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { wsOn, wsTrail, WsTabs, useWsSession } from '@/components/Workspace';
 
 // 통합 셸: 사이드바(브랜드·메뉴·사용자) + 경로 표시줄 + 본문. 제품/관리 모두 이 셸을 쓴다.
@@ -50,7 +51,7 @@ export function Layout({ children }: { children: ReactNode }) {
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1 pl-2"><AgentButton /><IntroPopup /><NotificationBell /></div>
         </header>
-        <main className="vt-view max-w-[1280px] px-4 py-5 lg:px-8 lg:py-6">{ws && <WsTabs sess={wsSess} />}{children}</main>
+        <main className="vt-view max-w-[1280px] px-4 py-5 lg:px-8 lg:py-6">{ws && <WsTabs sess={wsSess} />}<ErrorBoundary key={pathname}>{children}</ErrorBoundary></main>
       </div>
       <AskPanel />
     </div>

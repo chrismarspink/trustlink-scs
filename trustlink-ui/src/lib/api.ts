@@ -326,6 +326,13 @@ export const adminMirrorPolicy = (p: MirrorPolicy) => aj<MirrorStatus>('/api/mir
 export const adminMirrorSync = (id: string) => aj<{ queued: string[] }>(`/api/mirror/sync/${encodeURIComponent(id)}`, jsonInit('POST', {}));
 export const adminMirrorDT = (use: boolean) => aj<{ changed: Record<string, string> }>('/api/mirror/dt', jsonInit('PUT', { use }));
 export const adminMailStatus = () => aj<MailStatus>('/api/mail');
+// 메일 서버 계정: 화면에서 바꾸면 바로 적용된다. 비밀번호는 다시 내려오지 않는다(hasPass 만). source: file(화면에서 저장) / env(서버 설정)
+export type MailSMTP = { host: string; port: string; user: string; from: string; hasPass: boolean; passFromEnv: boolean; source: 'file' | 'env'; updatedBy?: string; updatedAt?: string };
+export type MailSMTPIn = { host: string; port: string; user: string; pass: string; from: string };
+export const adminMailSMTP = () => aj<MailSMTP>('/api/mail/smtp');
+export const adminMailSMTPSave = (b: MailSMTPIn) => aj<MailSMTP>('/api/mail/smtp', jsonInit('PUT', b));
+export const adminMailSMTPReset = () => aj<MailSMTP>('/api/mail/smtp', { method: 'DELETE' });
+export const adminMailSMTPTest = (b: MailSMTPIn) => aj<{ ok: boolean; error?: string; hint?: string }>('/api/mail/smtp/test', jsonInit('POST', b));
 // 발송 허용 목록: 켜져 있으면 항목(주소 또는 @도메인)으로만 메일이 나간다. source: file(화면에서 저장) / env(환경변수에서 온 처음 값)
 export type MailAllow = { enabled: boolean; entries: string[]; updatedBy?: string; updatedAt?: string; source?: 'file' | 'env' };
 export const adminMailAllow = () => aj<MailAllow>('/api/mail/allow');
