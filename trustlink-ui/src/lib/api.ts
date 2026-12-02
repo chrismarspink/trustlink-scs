@@ -326,6 +326,10 @@ export const adminMirrorPolicy = (p: MirrorPolicy) => aj<MirrorStatus>('/api/mir
 export const adminMirrorSync = (id: string) => aj<{ queued: string[] }>(`/api/mirror/sync/${encodeURIComponent(id)}`, jsonInit('POST', {}));
 export const adminMirrorDT = (use: boolean) => aj<{ changed: Record<string, string> }>('/api/mirror/dt', jsonInit('PUT', { use }));
 export const adminMailStatus = () => aj<MailStatus>('/api/mail');
+// 발송 허용 목록: 켜져 있으면 항목(주소 또는 @도메인)으로만 메일이 나간다. source: file(화면에서 저장) / env(환경변수에서 온 처음 값)
+export type MailAllow = { enabled: boolean; entries: string[]; updatedBy?: string; updatedAt?: string; source?: 'file' | 'env' };
+export const adminMailAllow = () => aj<MailAllow>('/api/mail/allow');
+export const adminMailAllowSave = (b: { enabled: boolean; entries: string[] }) => aj<MailAllow>('/api/mail/allow', jsonInit('PUT', b));
 // 현황 메일: 넣을 항목(체크)·첨부 보고서(PDF)·받는 사람. 항목 없이 보내면 짧은 시험 메일.
 export type MailSection = { id: string; label: string; desc: string };
 export type MailRole = 'admin' | 'dev' | 'sales' | 'customer' | 'user';

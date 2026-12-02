@@ -313,8 +313,10 @@ func main() {
 	mux.HandleFunc("GET /api/metrics", s.guard(s.apiMetrics))
 	mux.HandleFunc("GET /api/logs", s.guard(s.apiLogs))
 	mux.HandleFunc("GET /api/health", s.guard(s.apiHealth))
-	mux.HandleFunc("GET /api/mail", s.guard(s.apiMailStatus))                     // 통보 메일 설정 상태
-	mux.HandleFunc("POST /api/mail/test", s.guard(s.apiMailTest))                 // 시험 메일 발송
+	mux.HandleFunc("GET /api/mail", s.guard(s.apiMailStatus))         // 통보 메일 설정 상태
+	mux.HandleFunc("POST /api/mail/test", s.guard(s.apiMailTest))     // 시험 메일 발송
+	mux.HandleFunc("GET /api/mail/allow", s.guard(s.apiMailAllowGet)) // 발송 허용 목록(켜기·끄기·항목) — mail_allow.go
+	mux.HandleFunc("PUT /api/mail/allow", s.guard(s.apiMailAllowPut))
 	mux.HandleFunc("GET /api/mail/options", s.guard(s.apiMailOptions))            // 메일에 넣을 항목·첨부 보고서·받을 사람 후보
 	mux.HandleFunc("POST /api/mail/preview", s.guard(s.apiMailPreview))           // 본문 미리보기
 	mux.HandleFunc("POST /api/mail/suggest", s.guard(s.apiMailSuggest))           // 받는 사람·항목·첨부 추천(규칙 + AI)

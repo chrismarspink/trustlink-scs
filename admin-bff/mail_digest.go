@@ -493,11 +493,7 @@ func (s *Server) apiMailOptions(w http.ResponseWriter, r *http.Request) {
 		uerr = err.Error()
 		users = []mailUser{}
 	}
-	allow := []string{}
-	for a := range s.mail.Allow {
-		allow = append(allow, a)
-	}
-	sort.Strings(allow)
+	allow := s.mail.allowList()
 	writeJSON(w, 200, map[string]any{"sections": mailSections, "reports": latestRegReports(), "users": users, "usersError": uerr,
 		"pdf": pdfEnabled(), "ai": aiEnabledFor("report"), "allowlist": allow, "configured": s.mail.Configured(), "roles": mailRoleKo})
 }
@@ -566,7 +562,7 @@ func (s *Server) apiMailTest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 502, map[string]string{"error": "메일 서버 미설정(SMTP_HOST)"})
 		return
 	case len(allowed) == 0:
-		writeJSON(w, 403, map[string]string{"error": "허용 목록(MAIL_ALLOWLIST)에 없는 주소라 보내지 않았습니다"})
+		writeJSON(w, 403, map[string]string{"error": "발송 허용 목록에 없는 주소라 보내지 않았습니다(설정 › 시스템 › 발송 허용 목록)"})
 		return
 	}
 	delay := 30 * time.Second

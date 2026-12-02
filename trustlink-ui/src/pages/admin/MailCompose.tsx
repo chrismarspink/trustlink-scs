@@ -44,7 +44,13 @@ export default function MailCompose({ allowlist }: { allowlist: string[] }) {
     adminMe().then((m) => setMe(m.username)).catch(() => {});
   }, []);
   const allow = useMemo(() => new Set(allowlist.map((a) => a.toLowerCase())), [allowlist]);
-  const blocked = (a: string) => allow.size > 0 && !allow.has(a.toLowerCase());
+  // 서버와 같은 규칙: 주소 그대로, 더하기 주소의 원래 주소, 또는 @도메인 항목
+  const blocked = (a: string) => {
+    if (allow.size === 0) return false;
+    const n = a.trim().toLowerCase(), i = n.lastIndexOf('@');
+    const base = i > 0 ? n.slice(0, i).split('+')[0] + n.slice(i) : n;
+    return !(allow.has(n) || allow.has(base) || (i > 0 && allow.has(n.slice(i))));
+  };
   const reason = useMemo(() => Object.fromEntries((sg?.recipients || []).map((r) => [r.email.toLowerCase(), r.reason])), [sg]);
 
   if (loadErr) return <Alert tone="crit">메일 옵션을 읽지 못했습니다: {loadErr}</Alert>;
@@ -173,7 +179,7 @@ export default function MailCompose({ allowlist }: { allowlist: string[] }) {
             <Input type="email" placeholder="다른 주소 직접 넣기" value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addExtra()} />
             <Button variant="outline" onClick={addExtra}>추가</Button>
           </div>
-          {allow.size > 0 && <p className="mt-2 text-xs text-amber-700">시험 기간: 허용 목록({allowlist.join(', ')})에 있는 주소로만 실제 발송됩니다.</p>}
+          {allow.size > 0 && <p className="mt-2 text-xs text-amber-700">발송 허용 목록({allowlist.join(', ')})에 있는 주소·도메인으로만 실제 발송됩니다. 목록은 위 "발송 허용 목록"에서 고칩니다.</p>}
         </div>
 
         {/* 항목 · 첨부 */}

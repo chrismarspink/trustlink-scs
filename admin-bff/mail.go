@@ -1,7 +1,8 @@
 package main
 
 // mail.go: 통보 메일 발송(SMTP). stdlib 전용 — 465 는 암묵적 TLS, 그 외 포트는 STARTTLS.
-// MAIL_ALLOWLIST 가 설정되면 그 주소로만 보낸다(시험 기간 오발송 방지). 나머지 수신자는 버리고 기록한다.
+// 발송 허용 목록이 켜져 있으면 목록의 주소·도메인으로만 보낸다(오발송 방지). 나머지 수신자는 버리고 기록한다.
+// 목록은 설정 › 시스템 화면에서 켜고 끄고 고친다(mail_allow.go). 처음 값은 환경변수 MAIL_ALLOWLIST 에서 온다.
 
 import (
 	"bytes"
@@ -14,12 +15,14 @@ import (
 	"net/mail"
 	"net/smtp"
 	"strings"
+	"sync"
 	"time"
 )
 
 type Mailer struct {
 	Host, Port, User, Pass, From string
-	Allow                        map[string]bool // 비면 제한 없음
+	Allow                        map[string]bool // nil 이면 제한 없음. 주소 또는 "@도메인"
+	allowMu                      sync.RWMutex
 }
 
 func newMailer() *Mailer {
@@ -28,14 +31,7 @@ func newMailer() *Mailer {
 		User: env("SMTP_USER", ""), Pass: env("SMTP_PASS", ""),
 	}
 	m.From = env("SMTP_FROM", m.User)
-	for _, a := range strings.Split(env("MAIL_ALLOWLIST", ""), ",") {
-		if a = strings.ToLower(strings.TrimSpace(a)); a != "" {
-			if m.Allow == nil {
-				m.Allow = map[string]bool{}
-			}
-			m.Allow[a] = true
-		}
-	}
+	m.setAllow(loadMailAllow())
 	return m
 }
 
@@ -54,8 +50,12 @@ func plusBase(a string) string {
 
 // filter: 허용 목록 밖의 수신자를 걸러 (보낼 것, 버린 것) 을 돌려준다.
 func (m *Mailer) filter(to []string) (ok, dropped []string) {
+	m.allowMu.RLock()
+	defer m.allowMu.RUnlock()
 	for _, a := range to {
-		if n := strings.ToLower(strings.TrimSpace(a)); m.Allow == nil || m.Allow[n] || m.Allow[plusBase(n)] {
+		n := strings.ToLower(strings.TrimSpace(a))
+		_, host, _ := strings.Cut(n, "@")
+		if m.Allow == nil || m.Allow[n] || m.Allow[plusBase(n)] || (host != "" && m.Allow["@"+host]) {
 			ok = append(ok, a)
 		} else {
 			dropped = append(dropped, a)
@@ -225,10 +225,7 @@ func (m *Mailer) SendRich(to []string, subject string, content mailContent) (sen
 
 // GET /api/mail — 메일 설정 상태(비밀번호 제외).
 func (s *Server) apiMailStatus(w http.ResponseWriter, r *http.Request) {
-	allow := []string{}
-	for a := range s.mail.Allow {
-		allow = append(allow, a)
-	}
+	allow := s.mail.allowList()
 	writeJSON(w, 200, map[string]any{
 		"configured": s.mail.Configured(), "host": s.mail.Host, "port": s.mail.Port,
 		"from": s.mail.From, "allowlist": allow,
