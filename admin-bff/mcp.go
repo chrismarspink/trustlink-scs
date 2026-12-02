@@ -368,6 +368,23 @@ func (s *Server) apiMcp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		arg := func(k string) string { v, _ := p.Arguments[k].(string); return truncate(strings.TrimSpace(v), 300) }
+		if p.Name == mcpProductTool.Name { // 구조화된 답을 주는 도구 — 묻고 찾기의 답 틀을 쓰지 않는다
+			out, text, bad := s.mcpProductVulns(sess, arg("product"), arg("version"), mcpURL(r))
+			if s.sor != nil {
+				st := "ok"
+				if bad != "" {
+					st = "bad-input"
+				}
+				_ = s.sor.append(SoREvent{Actor: sess.Username, Action: "mcp", Status: st, Subject: tok.ID,
+					Detail: map[string]any{"tool": p.Name, "q": truncate(arg("product")+" "+arg("version"), 200)}})
+			}
+			if bad != "" {
+				mcpReply(w, req.ID, map[string]any{"content": []map[string]string{{"type": "text", "text": bad}}, "isError": true})
+				return
+			}
+			mcpReply(w, req.ID, map[string]any{"content": []map[string]string{{"type": "text", "text": text}}, "structuredContent": out, "isError": false})
+			return
+		}
 		a, bad := s.mcpCall(sess, p.Name, arg)
 		if a == nil && bad == "" {
 			mcpErr(w, req.ID, -32602, "없는 도구입니다: "+truncate(p.Name, 60))

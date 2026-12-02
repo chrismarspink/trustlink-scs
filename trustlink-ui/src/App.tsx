@@ -10,6 +10,8 @@ import GettingStarted from '@/pages/docs/GettingStarted';
 import ShareGuide from '@/pages/docs/ShareGuide';
 import Vuln from '@/pages/docs/Vuln';
 import Rbac from '@/pages/docs/Rbac';
+import Regs from '@/pages/docs/Regs';
+import News from '@/pages/docs/News';
 import VexQueue from '@/pages/VexQueue';
 import MyProducts from '@/pages/MyProducts';
 import ImpactMapPage from '@/pages/ImpactMap';
@@ -51,8 +53,10 @@ function ProductApp() {
         <Route path="/docs" element={<GettingStarted />} />
         <Route path="/docs/share" element={<ShareGuide />} />
         <Route path="/docs/vuln" element={<Vuln />} />
+        <Route path="/docs/regs" element={<Regs />} />
         <Route path="/docs/rbac" element={<Rbac />} />
         <Route path="/docs/collector" element={<Collector />} />
+        <Route path="/docs/news" element={<News />} />
         <Route path="/artifact/:name/:tag" element={<ArtifactDetail />} />
         <Route path="/apikeys" element={<ApiKeys />} />
         <Route path="/vex" element={<VexQueue />} />

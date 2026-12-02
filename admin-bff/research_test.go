@@ -62,7 +62,7 @@ func TestAskResearch(t *testing.T) {
 // 자유 질문: AI 가 고른 조회를 그 사람 권한으로 실행하고(읽기 전용), 그 결과를 근거로 답한다. 할 일을 물으면 실행할 수 있는 제안이 같이 온다.
 func TestAskPlanAndTasks(t *testing.T) {
 	s := agentServer(t)
-	llm := fakeLLM(t, `{"steps":[{"tool":"vulnerability","arg":"CVE-2026-0004"},{"tool":"vulnerability","arg":"CVE-2026-0004"},{"tool":"nope"},{"tool":"todo"}],"answer":"네 버전에 걸립니다 [P1]"}`, nil)
+	llm := fakeLLM(t, `{"steps":[{"tool":"vulnerability","arg":"CVE-2026-0004"},{"tool":"vulnerability","arg":"CVE-2026-0004"},{"tool":"nope"},{"tool":"todo"}],"answer":"네 버전에 걸립니다 [P1]","basis":"records","refs":["P1","Z9"]}`, nil)
 	defer llm.Close()
 	t.Setenv("AI_URL", llm.URL)
 	admin := Session{Username: "admin1", Groups: []string{"admins"}}
@@ -86,7 +86,21 @@ func TestAskPlanAndTasks(t *testing.T) {
 	}
 	if code, body := agentCall(t, s, admin, s.apiAskSummary, "POST", a.ID, ""); code != 200 || !strings.Contains(body, `"steps":[{"tool":"취약점 영향"`) || !strings.Contains(body, "네 버전에 걸립니다") {
 		t.Errorf("정리: %d %s", code, body)
+	} else if !strings.Contains(body, `"verified":true`) || !strings.Contains(body, `"basis":[{"id":"P1"`) || strings.Contains(body, "Z9") {
+		t.Errorf("근거가 있는 답은 검증됨 + 근거(있는 사실만): %s", body)
 	}
+	// 기록에 없는 일반 질문 → 일반 답변으로 표시. 기록이라 주장해도 근거를 대지 못하면 검증됨이 아니다
+	for _, c := range []string{`{"answer":"제로트러스트는 …","basis":"general","refs":[]}`, `{"answer":"제로트러스트는 …","basis":"records","refs":["X1"]}`} {
+		g := fakeLLM(t, c, nil)
+		t.Setenv("AI_URL", g.URL)
+		_, body := agentCall(t, s, admin, s.apiAsk, "POST", "", `{"q":"제로트러스트 개념 좀"}`)
+		_ = json.Unmarshal([]byte(body), &a)
+		if _, body := agentCall(t, s, admin, s.apiAskSummary, "POST", a.ID, ""); !strings.Contains(body, `"kind":"general"`) || !strings.Contains(body, `"verified":false`) || !strings.Contains(body, `"basis":[]`) {
+			t.Errorf("일반 답변: %s", body)
+		}
+		g.Close()
+	}
+	t.Setenv("AI_URL", llm.URL)
 	// 할 일을 물으면 에이전트 제안이 같이 온다
 	if _, body := agentCall(t, s, Session{Username: "dev1", Groups: []string{"developers"}}, s.apiAsk, "POST", "", `{"q":"내 할 일은?"}`); !strings.Contains(body, `"tasks":[{"id":"vexdraft:`) || !strings.Contains(body, `{"id":"notif:all"`) {
 		t.Errorf("할 일 답에 제안 없음: %s", body)

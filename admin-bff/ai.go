@@ -110,6 +110,12 @@ func (s *Server) aiDraftFor(use, lang string, facts []aiFact, task string, schem
 // aiDraftOpt: taskFirst 면 고정 문구(규칙 + 작업 지시)를 앞에, 건마다 바뀌는 사실을 뒤에 둔다.
 // 로컬 LLM(llama.cpp)은 앞부분이 직전 요청과 같으면 그 부분을 다시 읽지 않으므로(접두 캐시) 읽는 시간이 준다.
 func (s *Server) aiDraftOpt(use, lang string, facts []aiFact, task string, schema map[string]any, maxTokens int, out any, taskFirst bool) (aiMeta, error) {
+	return s.aiDraftSys(use, lang, "", facts, task, schema, maxTokens, out, taskFirst)
+}
+
+// aiDraftSys: sysOverride 가 있으면 공통 규칙("사실만 근거로") 대신 그 문구를 쓴다(taskFirst 전용).
+// 일반 지식 답을 허용하는 자유 질문만 쓴다 — 그 밖의 기능은 aiDraftOpt 로 부른다.
+func (s *Server) aiDraftSys(use, lang, sysOverride string, facts []aiFact, task string, schema map[string]any, maxTokens int, out any, taskFirst bool) (aiMeta, error) {
 	meta := aiMeta{FactsSHA256: factsHash(facts), Use: use}
 	e := aiConf().endpoint(use)
 	if !e.ready() {
@@ -124,6 +130,9 @@ func (s *Server) aiDraftOpt(use, lang string, facts []aiFact, task string, schem
 			sys, user = aiSystemEn+"\n\nTask:\n"+task, "Facts:\n"+factsBlock(facts, lang)
 		} else { // 짧은 공통 규칙 + 작업. 앞부분이 짧을수록 다른 기능 뒤 첫 호출(캐시 없음)이 빨라진다
 			sys, user = aiSystemFast+"\n\n작업:\n"+task, "사실:\n"+factsBlock(facts, lang)
+		}
+		if sysOverride != "" {
+			sys = sysOverride + "\n\n작업:\n" + task
 		}
 	}
 	// 한 연결에 요청한다. 로컬(CPU 추론)은 한 번에 하나(서버 슬롯 1), 외부 API 는 동시에 보내도 된다

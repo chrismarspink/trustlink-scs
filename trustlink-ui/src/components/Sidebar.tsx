@@ -83,8 +83,10 @@ const MENUS: Item[] = [
   {
     to: '#docs', label: '문서', icon: BookOpen, children: [
       { to: '/docs', label: '시작하기', icon: Rocket, end: true },
+      { to: '/docs/news', label: '새 버전 소개', icon: Sparkles },
       { to: '/docs/share', label: '업로드·다운로드', icon: Download },
       { to: '/docs/vuln', label: '취약점·VEX', icon: Bug },
+      { to: '/docs/regs', label: '규제 대응', icon: Landmark },
       { to: '/docs/rbac', label: '권한·참고', icon: KeyRound },
       { to: '/docs/collector', label: '진단 수집기', icon: Wrench },
     ]

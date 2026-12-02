@@ -72,7 +72,7 @@ var askTopics = []askTopic{
 	{[]string{"내 제품"}, "내 제품", "고객 계정이 자기 회사가 설치한 버전의 취약점과 권장 버전을 보는 화면입니다.", "/my"},
 	{[]string{"mcp", "ai 도구", "클로드", "claude"}, "AI 도구 연결(MCP)", "Claude 같은 AI 도구에 TrustLink 를 연결해 그 도구 안에서 바로 묻는 기능입니다. 'AI 도구 연결'에서 토큰을 만들어 등록하며, 조회만 됩니다.", "/mcp"},
 	{[]string{"휴대폰", "모바일", "핸드폰"}, "휴대폰", "같은 주소를 휴대폰 브라우저로 열면 됩니다. 메뉴는 왼쪽 위 단추로 열고, 큰 표는 옆으로 밀어서 봅니다.", ""},
-	{[]string{"뭘 물어", "무엇을 물어", "할 수 있", "도움말", "사용법", "기능"}, "묻고 찾기", "취약점 번호, 구성요소 이름, 제품 이름, 현황, 실제 악용 취약점, 할 일, 용어와 사용법을 물을 수 있습니다. 관리자는 고객과 계약 만료도 물을 수 있고, 통지 초안·VEX 판정·규제 보고서를 시킬 수 있습니다.", ""},
+	{[]string{"뭘 물어", "무엇을 물어", "할 수 있", "도움말", "사용법", "기능"}, "묻고 찾기", "취약점 번호, 구성요소 이름, 개발 언어, 제품 이름, 현황, 실제 악용 취약점, 할 일, 규제, 용어와 사용법을 물을 수 있습니다. 그 밖의 질문은 AI 가 답하며 기록에 근거가 없으면 '일반 답변'으로 표시합니다. 관리자는 고객과 계약 만료도 물을 수 있고, 통지 초안·VEX 판정·규제 보고서를 시킬 수 있습니다.", ""},
 }
 
 func askTopicHits(q string) []askTopic {
@@ -95,6 +95,9 @@ func (s *Server) askMore(sess Session, q string, mine []myCustomer, isCustomer b
 	topics := askTopicHits(q)
 	if askMcpRe.MatchString(q) { // AI 도구 연결(MCP) 설정 안내
 		return askMcpHelp()
+	}
+	if a := s.askReg(sess, q); a != nil { // 공급망 규제(카탈로그) — ask_reg.go
+		return a
 	}
 	if len(topics) > 0 && askHowRe.MatchString(q) { // ⑤ 사용법·용어
 		return askHowto(topics)
@@ -341,7 +344,7 @@ func (s *Server) askFree(sess Session, mine []myCustomer, isCustomer bool) *askA
 		a.facts = append(a.facts, aiFact{ID: fmt.Sprintf("K%d", len(a.facts)+1), Text: t.Name + ": " + t.Text})
 	}
 	if aiEnabledFor("vex") {
-		a.Lead = "정해진 질문 유형에 맞지 않아 기록에서 바로 찾지 못했습니다. 현황과 도움말을 근거로 AI 가 답해 봅니다. 근거에 없는 내용은 답하지 않습니다."
+		a.Lead = "정해진 질문 유형에 맞지 않아 기록에서 바로 찾지 못했습니다. AI 가 조회를 골라 답해 봅니다. 기록에 근거가 있으면 '검증됨', 없으면 '일반 답변'으로 표시합니다."
 	} else {
 		a.Lead = "정해진 질문 유형에 맞지 않아 기록에서 바로 찾지 못했습니다. AI 연결이 꺼져 있어 자유 질문에는 답하지 못합니다. 아래처럼 물어보세요."
 	}
@@ -351,4 +354,7 @@ func (s *Server) askFree(sess Session, mine []myCustomer, isCustomer bool) *askA
 	return a
 }
 
-const askFreeTask = `아래 사실만으로 질문에 세 문장 이내로 답한다. 사실에서 답을 찾을 수 없으면 "기록과 도움말에서는 답을 찾지 못했습니다"라고만 답하고 지어내지 않는다. 끝에 근거 사실 ID 를 [F1] 처럼 붙인다.`
+const askFreeTask = `질문에 다섯 문장 이내로 답한다.
+1) 아래 사실에서 답을 찾을 수 있으면 사실만으로 답하고 basis 를 "records" 로, refs 에 근거로 쓴 사실 ID 를 넣는다.
+2) 사실에 답이 없고 질문이 일반 지식(용어·개념·기술 설명·규제의 일반적인 내용)이면 알고 있는 지식으로 답하고 basis 를 "general", refs 를 빈 배열로 한다. 확실하지 않은 내용은 확실하지 않다고 쓰고, 조항 번호·날짜·수치는 지어내지 않는다.
+3) 이 조직의 제품·버전·고객·취약점 현황처럼 기록이 있어야 답할 수 있는 질문인데 사실에 없으면 지어내지 말고 "기록에서 찾지 못했습니다"라고 답하고 basis 를 "none" 으로 한다.`

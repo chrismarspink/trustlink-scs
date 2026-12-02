@@ -97,3 +97,58 @@ func TestAskSummaryOwner(t *testing.T) {
 		t.Errorf("남의 질문 정리: %d", w.Code)
 	}
 }
+
+// 언어로 물으면 구성요소 이름이 아니라 패키지 종류(purl)로 찾는다.
+func TestAskLanguage(t *testing.T) {
+	s := askServer(t)
+	dev := Session{Username: "dev1", Groups: []string{"developers"}}
+	a := s.askAnswer(dev, "Java 쓰는 제품?")
+	if a.Intent != "component" || len(a.Rows) != 4 || !strings.Contains(a.Rows[0].Detail, "lib-a") {
+		t.Fatalf("Java: %s %q %+v", a.Intent, a.Lead, a.Rows)
+	}
+	b := s.askAnswer(dev, "PHP 쓰는 제품?")
+	if b.Intent != "component" || len(b.Rows) != 0 || !strings.Contains(b.Lead, "pkg:composer") {
+		t.Errorf("PHP(없음): %s %q", b.Intent, b.Lead)
+	}
+	for q, want := range map[string]string{"javascript 쓰는 제품": "JavaScript(npm)", "파이썬 제품": "Python(PyPI)", "google 쓰는 제품": "", "C# 사용 제품": ".NET(NuGet)"} {
+		got := ""
+		if l := askLangHit(q); l != nil {
+			got = l.Name
+		}
+		if got != want {
+			t.Errorf("%q → %q, 원하는 값 %q", q, got, want)
+		}
+	}
+}
+
+// 규제를 물으면 규제 카탈로그에서 답한다(검증됨). 정해진 유형에 맞지 않는 질문은 검증됨이 아니다.
+func TestAskRegulation(t *testing.T) {
+	s := askServer(t)
+	t.Setenv("REG_DIR", t.TempDir())
+	dev := Session{Username: "dev1", Groups: []string{"developers"}}
+	a := s.askAnswer(dev, "CMMC 가 뭐야?")
+	if a.Intent != "reg" || !a.Verified || !strings.Contains(a.Title, "CMMC") || len(a.Rows) == 0 || !strings.Contains(a.Lead, "법률 자문이 아닙니다") {
+		t.Fatalf("CMMC: %s %v %q %+v", a.Intent, a.Verified, a.Title, a.Rows)
+	}
+	if b := s.askAnswer(dev, "CRA 요구사항은?"); b.Intent != "reg" || !strings.Contains(b.Title, "CRA") || strings.Contains(b.Title, "BSI") {
+		t.Errorf("CRA 는 이름이 같은 규제 하나로: %s %q", b.Intent, b.Title)
+	}
+	if c := s.askAnswer(dev, "미국 규제 뭐가 있어?"); c.Intent != "reg" || len(c.Rows) < 5 {
+		t.Errorf("지역 목록: %s %d", c.Intent, len(c.Rows))
+	}
+	d := s.askAnswer(dev, "공급망 규제 대응은 어떻게 해?")
+	if d.Intent != "howto" || len(d.Rows) < 6 || !d.Verified {
+		t.Errorf("규제 대응 순서: %s %d", d.Intent, len(d.Rows))
+	}
+	for _, r := range d.Rows { // 개발자에게 관리자 화면을 잇지 않는다
+		if strings.HasPrefix(r.Link, "/admin/") {
+			t.Errorf("관리자 화면 링크: %s", r.Link)
+		}
+	}
+	if e := s.askAnswer(dev, "제로트러스트가 뭐야"); e.Intent != "free" || e.Verified {
+		t.Errorf("자유 질문은 검증됨이 아니다: %s %v", e.Intent, e.Verified)
+	}
+	if f := s.askAnswer(dev, "SBOM 이 뭐야?"); f.Intent != "howto" || f.Title == "" || strings.Contains(f.Title, "규제") {
+		t.Errorf("SBOM 용어 질문이 규제로 새면 안 된다: %s %q", f.Intent, f.Title)
+	}
+}

@@ -1,5 +1,7 @@
 // 홈 화면의 공지와 버전별 새 소식. 새 버전을 낼 때 RELEASES 맨 앞에 한 항목을 더한다
 // (version 은 package.json 과 같게). 공지는 NOTICES 에 더하고, 지난 공지는 지워도 된다.
+// 맨 앞 항목은 문서 › 새 버전 소개(pages/docs/News.tsx)에 그대로 나온다. 버전을 낼 때 바뀐 기능에 맞춰
+// 도움말 문서(pages/docs/*.tsx)도 함께 고친다 — 문서는 손으로 쓰는 것이라 저절로 바뀌지 않는다.
 
 export type Notice = { date: string; title: string; body: string; level?: 'info' | 'warn' };
 export type Release = { version: string; date: string; title: string; items: { kind: '신규' | '개선' | '수정'; text: string }[] };
@@ -34,6 +36,19 @@ export const NOTICES: Notice[] = [
 ];
 
 export const RELEASES: Release[] = [
+  {
+    version: '2.48.0',
+    date: '2026-12-02',
+    title: '에이전트 답변 확대 · 규제 대응 도움말',
+    items: [
+      { kind: '신규', text: '에이전트 답 앞에 "검증됨"과 "일반 답변" 표시가 붙습니다. 검증됨은 TrustLink 기록에서 찾은 답으로 근거가 함께 나오고, 일반 답변은 기록에 없어 AI 가 아는 지식으로 답한 것입니다' },
+      { kind: '신규', text: '에이전트에 규제를 물을 수 있습니다("CMMC 가 뭐야?", "미국 규제 뭐가 있어?", "규제 대응은 어떻게 해?"). 답은 규제 카탈로그에서 가져옵니다' },
+      { kind: '신규', text: '"PHP 쓰는 제품?"처럼 개발 언어로 제품을 찾습니다(PHP·Java·Python·JavaScript·Go·Ruby·.NET·Rust·Swift)' },
+      { kind: '신규', text: '문서에 "규제 대응"과 "새 버전 소개"를 더했습니다' },
+      { kind: '신규', text: 'AI 도구 연결(MCP)에 제품 이름과 버전으로 취약점 목록을 받는 조회를 더했습니다' },
+      { kind: '개선', text: '고객 목록과 대시보드가 접근 기록 전체를 읽지 않아 빨리 열립니다' },
+    ],
+  },
   {
     version: '2.47.0',
     date: '2026-11-27',

@@ -898,7 +898,8 @@ export const adminInbox = () => aj<{ groups: InboxGroup[]; decisions: number; ge
 // ---------- 묻고 찾기(로그인한 누구나, 자기 권한 안에서) ----------
 export type AskRow = { title: string; detail?: string; link?: string; tone?: 'crit' | 'warn' | 'ok' | '' };
 export type AskAnswer = {
-  id: string; intent: 'vuln' | 'component' | 'my' | 'todo' | 'howto' | 'status' | 'urgent' | 'product' | 'customer' | 'free' | 'research'; title: string; lead: string;
+  id: string; intent: 'vuln' | 'component' | 'my' | 'todo' | 'howto' | 'status' | 'urgent' | 'product' | 'customer' | 'reg' | 'free' | 'research'; title: string; lead: string;
+  verified?: boolean; // TrustLink 기록에서 규칙으로 찾은 답(자유 질문은 AI 답이 온 뒤에 가린다)
   rows: AskRow[]; more?: number; sources: string[]; suggest?: string[]; canAI: boolean;
   ui?: Record<string, unknown>[]; // 행동 양식(A2UI v0.9.1 메시지)
   map?: string; // 영향 지도 링크
@@ -906,7 +907,7 @@ export type AskAnswer = {
 };
 export const ask = (q: string) => aj<AskAnswer>('/api/ask', jsonInit('POST', { q }));
 export const askSummary = (id: string) =>
-  aj<{ answer: string; model: string; provider?: string; elapsedMs: number; steps?: { tool: string; arg?: string; lead: string }[] }>(`/api/ask/${encodeURIComponent(id)}/summary`, jsonInit('POST', {}));
+  aj<{ answer: string; model: string; provider?: string; elapsedMs: number; steps?: { tool: string; arg?: string; lead: string }[]; kind?: 'records' | 'general' | 'none'; verified?: boolean; basis?: { id: string; text: string }[] }>(`/api/ask/${encodeURIComponent(id)}/summary`, jsonInit('POST', {}));
 // 그 답을 AI 가 막대 인형 장면으로 풀어 설명(틀의 빈칸만 채운다)
 export const askScene = (id: string) => aj<{ scenes: import('@/lib/scenes').SceneSpec[]; model: string; elapsedMs: number; cached?: boolean }>(`/api/ask/${encodeURIComponent(id)}/scene`, jsonInit('POST', {}));
 // 양식의 단추가 눌렸을 때: A2UI 클라이언트 → 서버 action 메시지. 답으로 같은 화면을 갱신할 메시지가 온다.

@@ -48,8 +48,10 @@ type Menu = { id: string; label: string; icon: LucideIcon; tabs: Tab[]; section?
 
 const DOCS: Tab[] = [
   { to: '/docs', label: '시작하기', end: true },
+  { to: '/docs/news', label: '새 버전 소개' },
   { to: '/docs/share', label: '업로드·다운로드' },
   { to: '/docs/vuln', label: '취약점·VEX' },
+  { to: '/docs/regs', label: '규제 대응' },
   { to: '/docs/rbac', label: '권한·참고' },
   { to: '/docs/collector', label: '진단 수집기' },
   { to: '/tools', label: '진단 도구', who: 'login' },

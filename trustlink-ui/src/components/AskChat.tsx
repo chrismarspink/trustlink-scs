@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Sparkles, ArrowRight, Clapperboard } from 'lucide-react';
+import { Send, Sparkles, ArrowRight, Clapperboard, ShieldCheck, Info } from 'lucide-react';
 import { agentRun, ask, askAction, askScene, askSummary, type AskAnswer } from '@/lib/api';
 import { SceneDialog } from '@/components/SceneDialog';
 import { answerStory, type StorySpec } from '@/lib/scenes';
@@ -11,10 +11,14 @@ import { cn } from '@/lib/utils';
 // 대화 한 벌: 에이전트 패널의 "묻기"와 오른쪽 아래 묻고 찾기 창이 같은 대화를 함께 쓴다(어느 쪽에서 물어도 이어진다).
 // 답은 규칙으로 바로 나오고, 정해진 유형에 맞지 않는 질문은 AI 가 조회를 스스로 골라 답한다. 보내거나 저장하는 일은 양식으로 확인받는다.
 type Turn = {
-  q: string; a?: AskAnswer; err?: string; ai?: { answer: string; model: string; ms: number; steps?: { tool: string; arg?: string; lead: string }[] }; aiBusy?: boolean; aiErr?: string;
+  q: string; a?: AskAnswer; err?: string; ai?: { answer: string; model: string; ms: number; steps?: { tool: string; arg?: string; lead: string }[]; kind?: 'records' | 'general' | 'none'; verified?: boolean; basis?: { id: string; text: string }[] }; aiBusy?: boolean; aiErr?: string;
   ui?: A2Surface; acting?: boolean; actErr?: string; // 행동 양식(A2UI)과 그 처리 상태
   ran?: Record<string, string>; // 답에 붙은 할 일을 실행한 결과
 };
+
+// 답 앞에 붙는 표시: 기록에서 찾은 답은 "검증됨", 기록 근거 없이 AI 가 아는 대로 답한 것은 "일반 답변".
+const VerifiedBadge = () => <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800"><ShieldCheck size={11} /> 검증됨</span>;
+const GeneralBadge = ({ label = '일반 답변' }: { label?: string }) => <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"><Info size={11} /> {label}</span>;
 
 const TONE: Record<string, string> = { crit: 'border-l-red-400', warn: 'border-l-amber-400', ok: 'border-l-emerald-400' };
 const DEFAULTS = ['내 할 일은?', 'CVE-2026-123634 가 어디에 걸리나?', 'nginx 를 쓰는 제품은?'];
@@ -33,7 +37,7 @@ async function summarize(id: string) {
   byId(id, (x) => ({ ...x, aiBusy: true, aiErr: '' }));
   try {
     const r = await askSummary(id);
-    byId(id, (x) => ({ ...x, aiBusy: false, ai: { answer: r.answer, model: r.model, ms: r.elapsedMs, steps: r.steps } }));
+    byId(id, (x) => ({ ...x, aiBusy: false, ai: { answer: r.answer, model: r.model, ms: r.elapsedMs, steps: r.steps, kind: r.kind, verified: r.verified, basis: r.basis } }));
   } catch (e) {
     byId(id, (x) => ({ ...x, aiBusy: false, aiErr: clean(e) }));
   }
@@ -125,7 +129,7 @@ export function AskChat({ wide = false, onNavigate, autoFocus = false }: { wide?
               {t.err && <div className="rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700">{t.err}</div>}
               {t.a && (
                 <div className="space-y-2 rounded-xl border bg-card p-3">
-                  <div className="text-xs font-semibold text-muted-foreground">{t.a.title}</div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">{t.a.verified && <VerifiedBadge />}<span>{t.a.title}</span></div>
                   <div className="leading-relaxed">{t.a.lead}</div>
                   {t.a.rows.length > 0 && (
                     <ul className="space-y-1">
@@ -164,14 +168,24 @@ export function AskChat({ wide = false, onNavigate, autoFocus = false }: { wide?
                   {t.ui && !(wide && k === lastUi) && <div className="rounded-lg border border-primary/30 bg-primary/[0.03] p-3"><Form k={k} t={t} /></div>}
                   {t.ai && (
                     <div className="rounded-md border border-violet-200 bg-violet-50/60 p-2 text-[13px] leading-relaxed">
-                      <div className="mb-1 flex items-center gap-1.5"><AIBadge label="AI 생성" /><span className="text-[11px] text-muted-foreground">{t.ai.model} · {(t.ai.ms / 1000).toFixed(0)}초</span></div>
+                      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                        {t.ai.verified ? <VerifiedBadge /> : t.ai.kind === 'none' ? <GeneralBadge label="기록 없음" /> : <GeneralBadge />}
+                        <AIBadge label="AI 생성" /><span className="text-[11px] text-muted-foreground">{t.ai.model} · {(t.ai.ms / 1000).toFixed(0)}초</span>
+                      </div>
                       {t.ai.answer}
+                      {t.ai.verified && !!t.ai.basis?.length && (
+                        <div className="mt-1.5 border-t border-violet-200 pt-1.5 text-[11px] text-muted-foreground">
+                          <div className="font-semibold">근거</div>
+                          <ul className="mt-0.5 space-y-0.5">{t.ai.basis.map((b) => <li key={b.id} className="break-words"><span className="font-mono">[{b.id}]</span> {b.text}</li>)}</ul>
+                        </div>
+                      )}
+                      {!t.ai.verified && t.ai.kind !== 'none' && <div className="mt-1.5 border-t border-violet-200 pt-1.5 text-[11px] text-amber-800">TrustLink 기록이 아니라 AI 가 아는 일반 지식으로 답했습니다. 틀릴 수 있으니 중요한 결정 전에 확인하세요.</div>}
                       {!!t.ai.steps?.length && <div className="mt-1.5 border-t border-violet-200 pt-1.5 text-[11px] text-muted-foreground">AI 가 고른 조회: {t.ai.steps.map((s) => [s.tool, s.arg].filter(Boolean).join(' ')).join(' → ')}</div>}
                     </div>
                   )}
                   {t.aiErr && <div className="text-xs text-red-600">{t.aiErr}</div>}
                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                    {t.a.sources.length > 0 && <span>출처: {t.a.sources.join(' · ')}</span>}
+                    {t.a.sources.length > 0 && <span>{t.a.verified ? '근거' : '참고'}: {t.a.sources.join(' · ')}</span>}
                     <button type="button" onClick={() => setScene({ id: t.a!.id, stories: [answerStory(t.q, t.a!, t.ai?.answer)] })} className="inline-flex items-center gap-1 rounded-full border border-violet-300 px-2 py-0.5 font-medium text-violet-800 hover:bg-violet-50"><Clapperboard size={11} /> 장면으로 보기</button>
                     {t.a.canAI && !t.ai && (
                       <button onClick={() => summarize(t.a!.id)} disabled={t.aiBusy} className="ml-auto inline-flex items-center gap-1 rounded-full border border-violet-300 px-2 py-0.5 font-medium text-violet-800 hover:bg-violet-50 disabled:opacity-60">
