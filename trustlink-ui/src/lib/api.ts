@@ -921,6 +921,7 @@ export type Impact = {
   steps: { key: 'shipped' | 'found' | 'judged' | 'notified'; label: string; at?: string; text: string }[];
   more?: number; canCustomers?: boolean; empty?: string;
   kind?: 'reg'; title?: string; cols?: { title: string; types: ImpactNode['type'][] }[]; reqs?: { clause: string; title: string }[]; // 규제 영향 지도
+  cond?: { country: string; industries: string[] }; // 이 규제에 고객이 잡히는 조건(국가 · 업종, 업종이 비면 업종 무관)
 };
 export const impactMap = (vuln: string) => aj<Impact>(`/api/impact?vuln=${encodeURIComponent(vuln)}`);
 export type ImpactRegItem = { id: string; name: string; region: string; reqs: number };

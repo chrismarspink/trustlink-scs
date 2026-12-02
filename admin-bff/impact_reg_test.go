@@ -35,6 +35,9 @@ func TestImpactReg(t *testing.T) {
 		t.Errorf("공공·금융 규제: %s", body)
 	}
 	// 미국 방산 규제 → 국내 고객은 해당 없음
+	if _, body := impactRegGet(s, "?id=us-cmmc"); !strings.Contains(body, "국가가 미국이고 업종이 방산인 고객") || !strings.Contains(body, `"cond":{"country":"미국","industries":["방산"]}`) {
+		t.Errorf("빈 화면에는 고객이 잡히는 조건을 적는다: %s", body)
+	}
 	if _, body := impactRegGet(s, "?id=us-cmmc"); !strings.Contains(body, `"empty"`) || strings.Contains(body, `"type":"customer"`) {
 		t.Errorf("미국 규제: %s", body)
 	}

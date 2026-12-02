@@ -133,6 +133,23 @@ export default function ImpactMapPage() {
       {err && <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{err}</div>}
       {!target && <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{mode === 'reg' ? '규제를 고르면 해당될 수 있는 고객과 그 고객이 쓰는 제품을 그립니다.' : '취약점 번호를 넣으면 지도를 그립니다. 묻고 찾기에서 취약점을 물은 뒤 "영향 지도 보기"로도 올 수 있습니다.'}</div>}
       {target && !d && !err && <div className="p-10 text-center text-sm text-muted-foreground">지도를 그리는 중…</div>}
+      {mode === 'reg' && (
+        <details className="mb-3 rounded-lg border bg-card text-sm" open={!target || !!d?.empty}>
+          <summary className="cursor-pointer px-3 py-2.5 font-semibold">이 지도는 어떻게 그려지나 — 고객이 나오는 조건</summary>
+          <div className="space-y-2 border-t px-3 py-3 text-muted-foreground">
+            {d?.cond && target && <p className="rounded-md bg-primary/5 px-2.5 py-1.5 text-foreground"><b>지금 고른 규제의 조건</b> — 국가: {d.cond.country} · 업종: {d.cond.industries.length ? d.cond.industries.join(' 또는 ') : '무관'}</p>}
+            <ul className="list-disc space-y-1 pl-5">
+              <li><b className="text-foreground">규제 → 고객</b>: 고객 등록부에 적힌 <b>국가</b>가 규제의 지역과 같고, 규제가 특정 시장을 겨냥하면 <b>업종</b>도 맞는 고객을 잇습니다.</li>
+              <li><b className="text-foreground">국가</b>: 미국·유럽(독일, 프랑스 등 회원국 포함)·일본·한국·영국·인도로 나눕니다. 국가를 비워 두면 한국으로 봅니다. 업종이 "해외"인데 국가가 비어 있으면 어느 지역인지 알 수 없어 빠집니다.</li>
+              <li><b className="text-foreground">업종 조건이 있는 규제</b>: 미국 연방 조달(EO 14028·SSDF·자기증명)은 공공, 미국 국방(CMMC 등)은 방산, 미국 의료기기(FDA)는 의료, 국내 공공 규제는 공공, 국내 금융 규제는 금융. 그 밖의 규제(CRA 등)는 업종을 보지 않습니다.</li>
+              <li><b className="text-foreground">고객 → 제품</b>: 고객 등록부에 그 고객이 쓰는 제품으로 적힌 것을 잇습니다. 제품을 적지 않은 고객은 고객만 나옵니다.</li>
+              <li>사용 중지했거나 삭제한 고객은 나오지 않습니다.</li>
+              <li>국가·업종으로 맞춘 <b>추정</b>이며 법적 판단이 아닙니다. 실제 적용 여부는 계약과 원문으로 확인해야 합니다.</li>
+            </ul>
+            <p>고객의 국가·업종·사용 제품은 <Link to="/admin/customers" className="text-primary underline">고객 › 고객 등록부</Link>에서 고칩니다. 규제의 지역과 요구사항은 <Link to="/admin/regs" className="text-primary underline">규제 카탈로그</Link>, 자세한 설명은 <Link to="/docs/regs" className="text-primary underline">문서 › 규제 대응</Link>에 있습니다.</p>
+          </div>
+        </details>
+      )}
       {d?.empty && <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{d.empty}</div>}
 
       {d && !d.empty && (

@@ -73,6 +73,26 @@ func regApplies(g regulation, cu Customer) (bool, string) {
 	return true, why
 }
 
+// regCondition: 이 규제에 고객이 잡히는 조건을 사람이 읽는 말로(화면 설명용). regApplies 와 같은 규칙이다.
+func regCondition(g regulation) (country string, industries []string) {
+	country = firstNonEmpty(regRegionKo[g.Region], g.Region)
+	switch g.Region {
+	case "INTL":
+		country = "모든 국가"
+	case "KR":
+		country = "한국(국가를 비워 둔 고객 포함)"
+	}
+	industries = []string{}
+	for _, m := range g.Markets {
+		for _, ind := range regMarketIndustry[m] {
+			if !inList(ind, industries) {
+				industries = append(industries, ind)
+			}
+		}
+	}
+	return country, industries
+}
+
 // GET /api/impact/reg[?id=]
 func (s *Server) apiImpactReg(w http.ResponseWriter, r *http.Request) {
 	regMu.Lock()
@@ -153,8 +173,14 @@ func (s *Server) apiImpactReg(w http.ResponseWriter, r *http.Request) {
 	if custN > impactMaxVersions {
 		out["more"] = custN - impactMaxVersions
 	}
+	country, inds := regCondition(*g)
+	out["cond"] = map[string]any{"country": country, "industries": inds}
 	if custN == 0 {
-		out["empty"] = name + " 에 해당될 수 있는 고객이 등록부에 없습니다. 고객의 국가·업종을 확인해 보세요."
+		need := "국가가 " + country
+		if len(inds) > 0 {
+			need += "이고 업종이 " + strings.Join(inds, " 또는 ")
+		}
+		out["empty"] = fmt.Sprintf("%s 에 해당될 수 있는 고객이 등록부에 없습니다. 고객 등록부에 %s인 고객이 있어야 지도에 나옵니다.", name, need)
 	}
 	writeJSON(w, 200, out)
 }
