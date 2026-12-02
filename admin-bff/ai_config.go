@@ -136,13 +136,22 @@ func (c aiConfig) useMode(use string) string {
 	return c.Mode
 }
 
+// envClaudeKey: 화면에서 저장한 키가 없을 때 쓰는 Claude API 키(환경변수 ANTHROPIC_API_KEY, .env 로 넣는다).
+// 화면에서 저장한 키가 있으면 그것이 우선한다. 환경변수 값은 설정 파일에 옮겨 적지 않는다.
+func envClaudeKey(provider string) string {
+	if provider != "anthropic" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY"))
+}
+
 func (c aiConfig) endpointOf(kind string) aiEndpoint {
 	switch kind {
 	case "local":
 		return aiEndpoint{Kind: "local", Provider: "llama", URL: c.URL, Model: c.Model, JSONSchema: c.JSONSchema}
 	case "external":
 		x := c.External
-		return aiEndpoint{Kind: "external", Provider: x.Provider, URL: x.URL, Model: x.Model, APIKey: x.APIKey, JSONSchema: x.JSONSchema, Effort: x.Effort}
+		return aiEndpoint{Kind: "external", Provider: x.Provider, URL: x.URL, Model: x.Model, APIKey: firstNonEmpty(x.APIKey, envClaudeKey(x.Provider)), JSONSchema: x.JSONSchema, Effort: x.Effort}
 	}
 	return aiEndpoint{Kind: "off"}
 }
@@ -429,6 +438,8 @@ type aiExternalView struct {
 	aiExternal
 	HasKey  bool   `json:"hasKey"`
 	KeyHint string `json:"keyHint,omitempty"` // 끝 4자리
+	// KeyFromEnv: 화면에서 저장한 키가 없어 환경변수 ANTHROPIC_API_KEY 를 쓰는 중
+	KeyFromEnv bool `json:"keyFromEnv,omitempty"`
 }
 
 type aiConfigView struct {
@@ -449,8 +460,12 @@ func viewAIConf(c aiConfig) aiConfigView {
 	v := aiConfigView{Mode: c.Mode, ReportMode: c.useMode("report"), URL: c.URL, Model: c.Model, JSONSchema: c.JSONSchema,
 		SendChecklist: c.SendChecklist, Fallback: c.Fallback, UpdatedBy: c.UpdatedBy, UpdatedAt: c.UpdatedAt,
 		External: aiExternalView{aiExternal: c.External, HasKey: c.External.APIKey != ""}}
-	if n := len(c.External.APIKey); n >= 8 {
-		v.External.KeyHint = "…" + c.External.APIKey[n-4:]
+	key := c.External.APIKey
+	if ek := envClaudeKey(firstNonEmpty(c.External.Provider, "anthropic")); key == "" && ek != "" {
+		key, v.External.HasKey, v.External.KeyFromEnv = ek, true, true
+	}
+	if n := len(key); n >= 8 {
+		v.External.KeyHint = "…" + key[n-4:]
 	}
 	v.External.APIKey = ""
 	if _, err := os.Stat(aiConfigPath()); err != nil && c.Mode == "local" {
@@ -532,7 +547,7 @@ func mergeAIConf(old aiConfig, in aiConfigIn) (aiConfig, error) {
 			return c, errors.New("OpenAI 호환 외부 LLM 은 주소가 필요합니다")
 		case c.External.Model == "":
 			return c, errors.New("외부 LLM 은 모델 이름이 필요합니다")
-		case c.External.Provider == "anthropic" && c.External.APIKey == "":
+		case c.External.Provider == "anthropic" && c.External.APIKey == "" && envClaudeKey("anthropic") == "":
 			return c, errors.New("Claude API 키가 필요합니다")
 		}
 	}

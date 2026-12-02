@@ -185,13 +185,13 @@ export default function AIConfigPage() {
               placeholder={isClaude ? 'https://api.anthropic.com' : 'https://api.example.com 또는 https://host/v1beta/openai'} />
           </div>
           <div>
-            <Label>API 키 {cfg.external.hasKey ? <span className="text-muted-foreground">(저장됨 {cfg.external.keyHint} — 바꿀 때만 입력)</span> : '(필수)'}</Label>
+            <Label>API 키 {cfg.external.keyFromEnv ? <span className="text-muted-foreground">(환경변수 ANTHROPIC_API_KEY 사용 중 {cfg.external.keyHint} — 여기에 입력하면 입력한 키가 우선)</span> : cfg.external.hasKey ? <span className="text-muted-foreground">(저장됨 {cfg.external.keyHint} — 바꿀 때만 입력)</span> : '(필수)'}</Label>
             <div className="flex gap-2">
               <Input type="password" autoComplete="off" value={x.apiKey || ''} onChange={(e) => setX({ apiKey: e.target.value, clearKey: false })}
                 placeholder={cfg.external.hasKey ? '••••••••' : isClaude ? 'sk-ant-…' : 'API 키'} />
-              {cfg.external.hasKey && <Button size="sm" variant="outline" onClick={() => setX({ apiKey: '', clearKey: !x.clearKey })}>{x.clearKey ? '삭제 취소' : '키 삭제'}</Button>}
+              {cfg.external.hasKey && !cfg.external.keyFromEnv && <Button size="sm" variant="outline" onClick={() => setX({ apiKey: '', clearKey: !x.clearKey })}>{x.clearKey ? '삭제 취소' : '키 삭제'}</Button>}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">키는 서버 파일(권한 600)에만 저장하고 화면·API 로 다시 내보내지 않습니다.</p>
+            <p className="mt-1 text-xs text-muted-foreground">키는 서버 파일(권한 600)에만 저장하고 화면·API 로 다시 내보내지 않습니다. Claude 키는 서버 .env 의 ANTHROPIC_API_KEY 로도 넣을 수 있습니다(여기에 저장한 키가 있으면 그것이 우선).</p>
           </div>
           {!isClaude && (
             <label className="flex items-start gap-2 text-sm">

@@ -543,7 +543,7 @@ export const aiStatus = (use?: 'report') => aj<AIStatus>('/api/ai/status' + (use
 export type AIMode = 'off' | 'local' | 'external';
 export type AIExternal = {
   provider: 'anthropic' | 'openai'; url?: string; model?: string; jsonSchema: boolean; effort?: '' | 'low' | 'medium' | 'high';
-  hasKey: boolean; keyHint?: string;
+  hasKey: boolean; keyHint?: string; keyFromEnv?: boolean; // keyFromEnv: 저장한 키 없이 환경변수 ANTHROPIC_API_KEY 사용 중
 };
 export type AIConfig = {
   mode: AIMode; reportMode: AIMode; url: string; model?: string; jsonSchema: boolean; external: AIExternal; sendChecklist: boolean; fallback?: boolean;

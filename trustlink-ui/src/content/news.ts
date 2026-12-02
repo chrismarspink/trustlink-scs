@@ -46,6 +46,7 @@ export const RELEASES: Release[] = [
       { kind: '신규', text: '"PHP 쓰는 제품?"처럼 개발 언어로 제품을 찾습니다(PHP·Java·Python·JavaScript·Go·Ruby·.NET·Rust·Swift)' },
       { kind: '신규', text: '문서에 "규제 대응"과 "새 버전 소개"를 더했습니다' },
       { kind: '신규', text: 'AI 도구 연결(MCP)에 제품 이름과 버전으로 취약점 목록을 받는 조회를 더했습니다' },
+      { kind: '신규', text: 'Claude API 키를 서버 .env 의 ANTHROPIC_API_KEY 로도 넣을 수 있습니다. 설정 › AI 에서 저장한 키가 있으면 그것이 우선합니다' },
       { kind: '개선', text: '고객 목록과 대시보드가 접근 기록 전체를 읽지 않아 빨리 열립니다' },
     ],
   },

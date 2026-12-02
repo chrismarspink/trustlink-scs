@@ -200,3 +200,41 @@ func TestAIConfigAnthropicSplit(t *testing.T) {
 		t.Fatal("키 노출")
 	}
 }
+
+// Claude 키는 환경변수(ANTHROPIC_API_KEY)로도 넣을 수 있다. 화면에서 저장한 키가 우선하고, 환경변수 값은 파일에 옮겨 적지 않는다.
+func TestAIConfigEnvClaudeKey(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "ai-config.json")
+	t.Setenv("AI_CONFIG", p)
+	t.Setenv("AI_URL", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	in := aiConfigIn{Mode: "external", External: aiExternalIn{Provider: "anthropic"}}
+	if _, err := mergeAIConf(aiConfig{}, in); err == nil {
+		t.Fatal("키가 어디에도 없으면 저장을 막아야 한다")
+	}
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-env-key-1234")
+	c, err := mergeAIConf(aiConfig{}, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveAIConf(c); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); strings.Contains(string(b), "sk-ant-env") {
+		t.Fatal("환경변수 키가 설정 파일에 적혔다")
+	}
+	if e := aiConf().endpoint("vex"); e.APIKey != "sk-ant-env-key-1234" || !e.ready() {
+		t.Fatalf("환경변수 키를 쓰지 않음: ready=%v", e.ready())
+	}
+	if v := viewAIConf(aiConf()); !v.External.HasKey || !v.External.KeyFromEnv || v.External.KeyHint != "…1234" || v.External.APIKey != "" {
+		t.Fatalf("화면 표시: %+v", v.External)
+	}
+	in.External.APIKey = "sk-ant-file-key-9999" // 화면에서 저장한 키가 우선
+	c, _ = mergeAIConf(aiConf(), in)
+	_ = saveAIConf(c)
+	if e := aiConf().endpoint("vex"); e.APIKey != "sk-ant-file-key-9999" {
+		t.Fatal("저장한 키가 우선해야 한다")
+	}
+	if v := viewAIConf(aiConf()); v.External.KeyFromEnv || v.External.KeyHint != "…9999" {
+		t.Fatalf("저장한 키 표시: %+v", v.External)
+	}
+}
