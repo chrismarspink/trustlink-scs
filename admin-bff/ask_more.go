@@ -103,10 +103,8 @@ func (s *Server) askMore(sess Session, q string, mine []myCustomer, isCustomer b
 		return askHowto(topics)
 	}
 	if admin { // ⑨ 고객 이름이 질문에 있으면(관리자)
-		for _, c := range activeCustomers(s.cust().snapshot().Customers) {
-			if len([]rune(c.Name)) >= 2 && strings.Contains(strings.ToLower(q), strings.ToLower(c.Name)) {
-				return s.askCustomer(q)
-			}
+		if custHit(q, activeCustomers(s.cust().snapshot().Customers)) != nil {
+			return s.askCustomer(q)
 		}
 	}
 	if askCustRe.MatchString(q) && !isCustomer { // ⑨ 고객
@@ -116,6 +114,12 @@ func (s *Server) askMore(sess Session, q string, mine []myCustomer, isCustomer b
 		return s.askCustomer(q)
 	}
 	if !isCustomer && s.dtEnabled() {
+		if askMostRe.MatchString(q) && (strings.Contains(q, "제품") || strings.Contains(q, "취약")) { // 취약점이 많은 제품 순
+			return s.askRank(sess)
+		}
+		if askWorstRe.MatchString(q) && strings.Contains(q, "취약점") { // 가장 심각한 취약점
+			return s.askTopVulns(sess)
+		}
 		if a := s.askProduct(sess, q); a != nil { // ⑧ 제품 이름
 			return a
 		}
@@ -263,10 +267,7 @@ func (s *Server) askProduct(sess Session, q string) *askAnswer {
 func (s *Server) askCustomer(q string) *askAnswer {
 	a := &askAnswer{Intent: "customer", Title: "고객", Sources: []string{"고객 등록부"}}
 	cs := activeCustomers(s.cust().snapshot().Customers)
-	for _, c := range cs {
-		if len([]rune(c.Name)) < 2 || !strings.Contains(strings.ToLower(q), strings.ToLower(c.Name)) {
-			continue
-		}
+	if c := custHit(q, cs); c != nil {
 		a.Title = c.Name
 		for _, u := range c.Usages {
 			tags := []string{}

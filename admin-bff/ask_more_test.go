@@ -24,6 +24,10 @@ func TestAskMoreIntents(t *testing.T) {
 		{askAdmin, "고객 목록", "customer", "등록돼 있습니다"},
 		{askAdmin, "계약 만료 임박한 고객은?", "customer", "90일"},
 		{askAdmin, "점심 뭐 먹지", "free", "바로 찾지 못했습니다"},
+		{askAdmin, "가장 critical한 취약점이 뭐지?", "urgent", "가장 심각한"},
+		{askAdmin, "취약점 가장 많은 우리 제품?", "status", "가장 많은 제품은 products/prod"},
+		{askAdmin, "현재 Beta가 쓰는 제품은?", "customer", "Beta Corp"},
+		{askAdmin, "betamax 는 뭐야", "free", ""},
 	} {
 		a := s.askAnswer(c.sess, c.q)
 		if a.Intent != c.intent || !strings.Contains(a.Title+a.Lead, c.want) {

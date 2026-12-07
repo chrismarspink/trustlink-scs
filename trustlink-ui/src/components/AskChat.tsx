@@ -52,7 +52,7 @@ export async function askSend(text: string) {
     const a = await ask(t);
     at(k, (x) => ({ ...x, a, ui: a.ui ? applyA2UI(undefined, a.ui) : undefined }));
     if (a.ui) set((s) => ({ ...s, formAt: s.formAt + 1 }));
-    if (a.intent === 'free' && a.canAI) await summarize(a.id); // 바로 찾지 못한 질문은 AI 가 조회를 골라 이어서 답한다
+    if (a.intent === 'free' && a.canAI) void summarize(a.id); // 바로 찾지 못한 질문은 AI 가 조회를 골라 이어서 답한다 — 1~2분 걸리므로 기다리지 않고 입력을 풀어 둔다
   } catch (e) {
     at(k, (x) => ({ ...x, err: clean(e) }));
   }
